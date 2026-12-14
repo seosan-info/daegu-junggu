@@ -6,28 +6,53 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 src = (root / 'index.html').read_text(encoding='utf-8')
-m = re.search(r'const DATA = ', src)
-i = m.end()
-j = i
-depth = 0
-instr = False
-esc = False
-while j < len(src):
-    ch = src[j]
-    if instr:
-        if esc: esc = False
-        elif ch == '\\': esc = True
-        elif ch == '"': instr = False
-    else:
-        if ch == '"': instr = True
-        elif ch == '{': depth += 1
-        elif ch == '}':
-            depth -= 1
-            if depth == 0:
-                j += 1
-                break
-    j += 1
-DATA = json.loads(src[i:j])
+ddir = root / 'data'
+if (ddir / 'core.json').is_file() or (ddir / 'places.json').is_file():
+    DATA = {}
+    for fn in ('core.json', 'deals.json', 'places.json', 'events.json', 'kids.json', 'meta.json'):
+        f = ddir / fn
+        if not f.is_file():
+            continue
+        obj = json.loads(f.read_text(encoding='utf-8'))
+        if fn == 'places.json':
+            DATA['places'] = obj
+        elif fn == 'deals.json':
+            DATA['deals'] = obj
+        elif isinstance(obj, list):
+            DATA[fn[:-len('.json')]] = obj
+        else:
+            DATA.update(obj)
+    kids_files = sorted(p for p in ddir.glob('kids*.json') if p.name != 'kids.json')
+    if kids_files:
+        kids = list(DATA.get('kids') or [])
+        for f in kids_files:
+            obj = json.loads(f.read_text(encoding='utf-8'))
+            if isinstance(obj, list):
+                kids.extend(obj)
+        DATA['kids'] = kids
+else:
+    m = re.search(r'const DATA = ', src)
+    i = m.end()
+    j = i
+    depth = 0
+    instr = False
+    esc = False
+    while j < len(src):
+        ch = src[j]
+        if instr:
+            if esc: esc = False
+            elif ch == '\\': esc = True
+            elif ch == '"': instr = False
+        else:
+            if ch == '"': instr = True
+            elif ch == '{': depth += 1
+            elif ch == '}':
+                depth -= 1
+                if depth == 0:
+                    j += 1
+                    break
+        j += 1
+    DATA = json.loads(src[i:j])
 
 def names(lst):
     out = []
